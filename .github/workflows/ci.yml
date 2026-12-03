@@ -1,0 +1,87 @@
+name: Nomad Canary CI/CD
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    outputs:
+      image: ${{ steps.vars.outputs.image }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install application dependencies
+        run: |
+          pip install -r app/requirements.txt
+
+      - name: Run application tests
+        run: |
+          python -m unittest discover -s tests -v
+
+      - name: Prepare image name
+        id: vars
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: ${{ github.event_name == 'push' }}
+          tags: |
+            ${{ steps.vars.outputs.image }}:${{ github.sha }}
+            ${{ steps.vars.outputs.image }}:latest
+          build-args: |
+            APP_VERSION=${{ github.sha }}
+
+  deploy:
+    needs: build
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    runs-on: [self-hosted, linux, x64, nomad-lab]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Deploy and monitor Nomad deployment
+        env:
+          IMAGE: ${{ needs.build.outputs.image }}:${{ github.sha }}
+          APP_VERSION: ${{ github.sha }}
+          HEALTH_STATUS: healthy
+          NOMAD_ADDR: http://127.0.0.1:4646
+        run: |
+          chmod +x scripts/deploy.sh
+          ./scripts/deploy.sh "$IMAGE" "$APP_VERSION" "$HEALTH_STATUS"
