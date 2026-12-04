@@ -65,23 +65,23 @@ jobs:
           build-args: |
             APP_VERSION=${{ github.sha }}
 
-  deploy:
-    needs: build
+#   deploy:
+#     needs: build
 
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+#     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
 
-    runs-on: [self-hosted, linux, x64, nomad-lab]
+#     runs-on: [self-hosted, linux, x64, nomad-lab]
 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+#     steps:
+#       - name: Checkout repository
+#         uses: actions/checkout@v4
 
-      - name: Deploy and monitor Nomad deployment
-        env:
-          IMAGE: ${{ needs.build.outputs.image }}:${{ github.sha }}
-          APP_VERSION: ${{ github.sha }}
-          HEALTH_STATUS: healthy
-          NOMAD_ADDR: http://127.0.0.1:4646
-        run: |
-          chmod +x scripts/deploy.sh
-          ./scripts/deploy.sh "$IMAGE" "$APP_VERSION" "$HEALTH_STATUS"
+#       - name: Deploy and monitor Nomad deployment
+#         env:
+#           IMAGE: ${{ needs.build.outputs.image }}:${{ github.sha }}
+#           APP_VERSION: ${{ github.sha }}
+#           HEALTH_STATUS: healthy
+#           NOMAD_ADDR: http://127.0.0.1:4646
+#         run: |
+#           chmod +x scripts/deploy.sh
+#           ./scripts/deploy.sh "$IMAGE" "$APP_VERSION" "$HEALTH_STATUS"
