@@ -4,10 +4,21 @@ on:
   push:
     branches:
       - main
+
   pull_request:
     branches:
       - main
+
   workflow_dispatch:
+    inputs:
+      health_status:
+        description: "Choose healthy deployment or trigger the rollback demo"
+        required: true
+        type: choice
+        options:
+          - healthy
+          - unhealthy
+        default: healthy
 
 permissions:
   contents: read
@@ -88,7 +99,7 @@ jobs:
         env:
           IMAGE: ${{ needs.build.outputs.image }}:${{ github.sha }}
           APP_VERSION: ${{ github.sha }}
-          HEALTH_STATUS: healthy
+          HEALTH_STATUS: ${{ github.event.inputs.health_status }}
           NOMAD_ADDR: http://127.0.0.1:4646
         run: |
           chmod +x scripts/deploy.sh

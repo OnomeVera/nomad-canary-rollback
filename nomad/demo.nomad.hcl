@@ -46,6 +46,7 @@ job "nomad-canary-demo" {
     }
 
     task "api" {
+   shutdown_delay = "5s"
 
       driver = "docker"
 
