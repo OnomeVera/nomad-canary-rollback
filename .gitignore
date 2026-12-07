@@ -21,25 +21,8 @@ credentials/
 # OS
 .DS_Store
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-# .venv/
-# __pycache__/
-# *.pyc
-# .env
-# *.log
-# .DS_Store
-# .local/
-# .pytest_cache/
+*.tfstate*
+*.token
+*acl*token*
+nomad-token*
+consul-token*
