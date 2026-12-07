@@ -1,8 +1,28 @@
+# Python
 .venv/
 __pycache__/
 *.pyc
-.env
-*.log
-.DS_Store
-.local/
+
+# Testing
 .pytest_cache/
+
+# Environment and secrets
+.env*
+!.env.example
+*.pem
+*.key
+secrets/
+credentials/
+
+# Logs and local files
+*.log
+.local/
+
+# OS
+.DS_Store
+
+*.tfstate*
+*.token
+*acl*token*
+nomad-token*
+consul-token*

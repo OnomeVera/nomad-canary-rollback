@@ -1,3 +1,4 @@
+
 name: Nomad Canary CI/CD
 
 on:
@@ -9,13 +10,31 @@ on:
     branches:
       - main
 
+  workflow_dispatch:
+    inputs:
+      health_status:
+        description: "Choose healthy deployment or trigger the rollback demo"
+        required: true
+        type: choice
+        options:
+          - healthy
+          - unhealthy
+        default: healthy
+
 permissions:
   contents: read
-  packages: write
+
+concurrency:
+  group: nomad-deploy-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
 
     outputs:
       image: ${{ steps.vars.outputs.image }}
@@ -30,12 +49,10 @@ jobs:
           python-version: "3.11"
 
       - name: Install application dependencies
-        run: |
-          pip install -r app/requirements.txt
+        run: pip install -r app/requirements.txt
 
       - name: Run application tests
-        run: |
-          python -m unittest discover -s tests -v
+        run: python -m unittest discover -s tests -v
 
       - name: Prepare image name
         id: vars
@@ -47,41 +64,46 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Log in to GHCR
-        if: github.event_name == 'push'
+        if: github.event_name != 'pull_request'
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push image
+      - name: Build and push image (commit SHA tag only)
         uses: docker/build-push-action@v6
         with:
           context: .
-          push: ${{ github.event_name == 'push' }}
+          push: ${{ github.event_name != 'pull_request' }}
           tags: |
             ${{ steps.vars.outputs.image }}:${{ github.sha }}
-            ${{ steps.vars.outputs.image }}:latest
           build-args: |
             APP_VERSION=${{ github.sha }}
 
-#   deploy:
-#     needs: build
+  deploy:
+    needs: build
 
-#     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: >-
+      github.event_name != 'pull_request' &&
+      github.ref == 'refs/heads/main' &&
+      github.repository == 'OnomeVera/nomad-canary-rollback'
 
-#     runs-on: [self-hosted, linux, x64, nomad-lab]
+    runs-on: [self-hosted, linux, x64, nomad-lab]
 
-#     steps:
-#       - name: Checkout repository
-#         uses: actions/checkout@v4
+    permissions:
+      contents: read
 
-#       - name: Deploy and monitor Nomad deployment
-#         env:
-#           IMAGE: ${{ needs.build.outputs.image }}:${{ github.sha }}
-#           APP_VERSION: ${{ github.sha }}
-#           HEALTH_STATUS: healthy
-#           NOMAD_ADDR: http://127.0.0.1:4646
-#         run: |
-#           chmod +x scripts/deploy.sh
-#           ./scripts/deploy.sh "$IMAGE" "$APP_VERSION" "$HEALTH_STATUS"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Deploy and monitor Nomad deployment
+        env:
+          IMAGE: ${{ needs.build.outputs.image }}:${{ github.sha }}
+          APP_VERSION: ${{ github.sha }}
+          HEALTH_STATUS: ${{ github.event.inputs.health_status }}
+          NOMAD_ADDR: http://127.0.0.1:4646
+        run: |
+          chmod +x scripts/deploy.sh
+          ./scripts/deploy.sh "$IMAGE" "$APP_VERSION" "$HEALTH_STATUS"
