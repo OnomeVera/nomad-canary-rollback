@@ -1,7 +1,6 @@
-
 variable "image" {
-  type    = string
-  default = "ghcr.io/onomevera/nomad-canary-rollback:latest"
+  type        = string
+  description = "Full image reference, pinned by commit SHA (never :latest)"
 }
 
 variable "app_version" {
