@@ -1,25 +1,18 @@
-
 name: Nomad Canary CI/CD
 
 on:
   push:
     branches:
       - main
-
   pull_request:
     branches:
       - main
-
   workflow_dispatch:
     inputs:
-      health_status:
-        description: "Choose healthy deployment or trigger the rollback demo"
-        required: true
-        type: choice
-        options:
-          - healthy
-          - unhealthy
-        default: healthy
+      deploy_broken:
+        description: "Deploy the deliberately broken image (<sha>-broken)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -31,14 +24,11 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     permissions:
       contents: read
       packages: write
-
     outputs:
       image: ${{ steps.vars.outputs.image }}
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -81,29 +71,36 @@ jobs:
           build-args: |
             APP_VERSION=${{ github.sha }}
 
+      - name: Build and push BROKEN image (<sha>-broken)
+        if: github.event_name == 'workflow_dispatch' && inputs.deploy_broken
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ steps.vars.outputs.image }}:${{ github.sha }}-broken
+          build-args: |
+            APP_VERSION=${{ github.sha }}
+            HEALTH_STATUS=unhealthy
+
   deploy:
     needs: build
-
     if: >-
       github.event_name != 'pull_request' &&
       github.ref == 'refs/heads/main' &&
       github.repository == 'OnomeVera/nomad-canary-rollback'
-
     runs-on: [self-hosted, linux, x64, nomad-lab]
-
     permissions:
       contents: read
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Deploy and monitor Nomad deployment
         env:
-          IMAGE: ${{ needs.build.outputs.image }}:${{ github.sha }}
+          IMAGE: ${{ needs.build.outputs.image }}:${{ github.sha }}${{ inputs.deploy_broken && '-broken' || '' }}
           APP_VERSION: ${{ github.sha }}
-          HEALTH_STATUS: ${{ github.event.inputs.health_status }}
           NOMAD_ADDR: http://127.0.0.1:4646
         run: |
           chmod +x scripts/deploy.sh
-          ./scripts/deploy.sh "$IMAGE" "$APP_VERSION" "$HEALTH_STATUS"
+          ./scripts/deploy.sh "$IMAGE" "$APP_VERSION"
