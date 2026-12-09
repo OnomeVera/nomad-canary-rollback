@@ -8,10 +8,6 @@ variable "app_version" {
   default = "1.0.0"
 }
 
-variable "health_status" {
-  type    = string
-  default = "healthy"
-}
 
 variable "auto_revert" {
   type    = bool
@@ -34,10 +30,10 @@ job "nomad-canary-demo" {
     }
 
     update {
-      max_parallel      = 1
-      canary            = 1
-      auto_promote      = true
-      auto_revert       = var.auto_revert
+      max_parallel = 1
+      canary       = 1
+      auto_promote = true
+      auto_revert  = var.auto_revert
 
       health_check      = "checks"
       min_healthy_time  = "15s"
@@ -46,7 +42,7 @@ job "nomad-canary-demo" {
     }
 
     task "api" {
-   shutdown_delay = "5s"
+      shutdown_delay = "5s"
 
       driver = "docker"
 
@@ -56,8 +52,7 @@ job "nomad-canary-demo" {
       }
 
       env {
-        APP_VERSION   = var.app_version
-        HEALTH_STATUS = var.health_status
+        APP_VERSION = var.app_version
       }
 
       service {
