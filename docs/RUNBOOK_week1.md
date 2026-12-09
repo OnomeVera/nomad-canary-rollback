@@ -107,6 +107,7 @@ Use this when reviewing any Nomad job's `update` settings.
 Current values in `nomad/demo.nomad.hcl`: `canary = 1`, `auto_promote = true`, `auto_revert = true`, `max_parallel = 1`, `health_check = "checks"`, `min_healthy_time = 15s`, `healthy_deadline = 2m`, `progress_deadline = 3m`.
 
 ## Known issues
+- **Cold image pull exceeds `healthy_deadline`:** on a slow link a new image can take longer than 2 minutes to pull, and Nomad rolls back a healthy release. `deploy.sh` pre-pulls the image on the runner, which works because the runner and the Nomad client share a VM. On a multi-node cluster, size `healthy_deadline` for the slowest pull instead.
 - **Host sleep or reboot** wipes the dev-mode agents (restart them) and can invalidate the runner. If the runner log says "registration has been deleted", re-run `config.sh --replace` with a fresh token, then reinstall the service.
 - **First deploy** has no stable version to revert to, so a failure shows "no stable job version to auto revert to".
 - **Private GHCR package:** Nomad pulls anonymously, so the package must be public.
