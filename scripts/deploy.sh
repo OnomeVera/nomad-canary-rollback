@@ -14,6 +14,11 @@ case "$IMAGE" in
   *) echo "ERROR: image has no tag: $IMAGE" >&2; exit 2 ;;
 esac
 
+# Pre-pull so a cold pull does not eat healthy_deadline.
+# Valid here because the runner and the Nomad client share one VM.
+echo "Pre-pulling $IMAGE ..."
+docker pull "$IMAGE"
+
 job_version() { nomad job inspect -json "$JOB_NAME" 2>/dev/null | jq -r '(.Job // .) | .Version' 2>/dev/null || echo -1; }
 job_image()   { nomad job inspect -json ${1:+-version "$1"} "$JOB_NAME" | jq -r '(.Job // .) | .TaskGroups[0].Tasks[0].Config.image'; }
 deployments() { nomad job deployments -json "$JOB_NAME"; }
@@ -25,8 +30,14 @@ show_allocs() {
     "healthy=\(.DeploymentStatus.Healthy | if . == null then "pending" else tostring end)"] | @tsv' || true
 }
 
-# Deployment table (shows Canaries, Healthy, Unhealthy) plus per-allocation health.
-show_state()  { nomad deployment status "$1" || true; show_allocs; }
+# Consul health checks registered for the service.
+show_consul() {
+  curl -s "http://127.0.0.1:8500/v1/health/checks/nomad-canary-demo" \
+    | jq -r '.[] | "consul-check \(.ServiceID[0:30]) \(.Status)"' || true
+}
+
+# Deployment table (shows Canaries, Healthy, Unhealthy) plus per-allocation health and Consul checks.
+show_state()  { nomad deployment status "$1" || true; show_allocs; show_consul; }
 
 PREV_VERSION="$(job_version)"
 PREV_IMAGE=""; [ "$PREV_VERSION" -ge 0 ] && PREV_IMAGE="$(job_image)"
@@ -89,6 +100,7 @@ done
 
 echo "--- final state ---"
 show_allocs
+show_consul
 echo "Image now running : $(job_image)"
 echo "Stable image (v$STABLE_VERSION): $(job_image "$STABLE_VERSION")"
 echo "Failed image      : $IMAGE"
