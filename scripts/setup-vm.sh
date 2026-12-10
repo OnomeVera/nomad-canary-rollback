@@ -89,9 +89,9 @@ $SUDO docker run --rm hello-world >/dev/null && echo "Docker OK"
 
 echo
 echo "Lab is ready."
-nomad version | head -1
-consul version | head -1
-nomad node status
+nomad version 2>/dev/null | sed -n 1p || true
+consul version 2>/dev/null | sed -n 1p || true
+nomad node status || true
 echo
 echo "Log out and back in (or run: newgrp docker) so $LAB_USER can use Docker without sudo."
 echo "Next: register the self-hosted runner (see the README, 'Register the runner')."
