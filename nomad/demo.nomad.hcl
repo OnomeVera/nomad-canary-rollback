@@ -57,7 +57,7 @@ job "nomad-canary-demo" {
 
       service {
         name     = "nomad-canary-demo"
-        provider = "consul"
+        provider = "nomad"
         port     = "http"
 
         check {
